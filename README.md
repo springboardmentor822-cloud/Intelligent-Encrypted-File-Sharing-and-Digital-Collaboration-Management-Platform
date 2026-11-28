@@ -98,21 +98,21 @@ TrustShare is an enterprise-grade, zero-knowledge encrypted cloud storage and di
   * Fixed Light and Dark mode color contrast across all pages, tables, badges, and modals.
   * Standardized the fixed full-height sidebar navigation, responsive typography, clean sign-out session clearing for both User and Admin roles, and consistent `500 MB` personal vault quota display.
   * Resolved revoked share link state persistence so revoked grants remain accurately reflected when reopened.
-* **Production & Vercel Deployment Hardening:**
-  * Updated backend CORS (`backend/app/main.py`) to dynamically support `FRONTEND_URL` and `https://*.vercel.app` origins, and wired dynamic `FRONTEND_URL` / `NEXT_PUBLIC_API_URL` links across email notifications and OAuth modals.
-  * Configured deterministic `next build --webpack` in `frontend/package.json`, cleaned obsolete test/seed artifacts, streamlined `.gitignore` and `.env.example` templates, and documented end-to-end Vercel and backend deployment.
+* **Production & Cloud Deployment Hardening:**
+  * Updated backend CORS (`backend/app/main.py`) to dynamically support `FRONTEND_URL` and deployed origins, and wired dynamic `FRONTEND_URL` / `NEXT_PUBLIC_API_URL` links across email notifications and OAuth modals.
+  * Configured deterministic `next build --webpack` in `frontend/package.json`, cleaned obsolete test/seed artifacts, streamlined `.gitignore` and `.env.example` templates, and documented full-stack Amazon EC2 deployment.
 
 ---
 
 ## Project Screen Recording
 > Upload or link your project walkthrough screen recording below (you can drag and drop an `.mp4` / `.mov` file directly into this section on GitHub, or paste a Loom / Google Drive / YouTube link).
 
-* **Demo Video / Screen Recording:** ``
+* **Demo Video / Screen Recording:** `[Upload or paste screen recording link here]`
 
 ---
 
 ## Live Deployment
-* **Vercel Live URL:** ``
+* **Amazon EC2 Live URL:** `[Add your Amazon EC2 Live URL here, e.g., http://<EC2-PUBLIC-IP> or https://yourdomain.com]`
 
 ---
 
@@ -160,25 +160,60 @@ TrustShare is an enterprise-grade, zero-knowledge encrypted cloud storage and di
 
 ---
 
-## Hosting & Deployment Guide
+## Hosting & Deployment Guide (Amazon EC2 - Full Stack)
 
-### Deploying Frontend on Vercel
-1. Push this repository to GitHub.
-2. In **Vercel**, click **Add New Project** and import your GitHub repository.
-3. Set the **Root Directory** to `frontend`.
-4. Keep the **Framework Preset** as `Next.js` and **Build Command** as `npm run build`.
-5. Add the following **Environment Variable** in Vercel:
-   * `NEXT_PUBLIC_API_URL` = Your deployed backend HTTPS URL (e.g., `https://your-backend.onrender.com`)
-6. Click **Deploy**.
+Host the **Next.js Frontend**, **FastAPI Backend**, and **Databases (PostgreSQL, MongoDB, Redis)** together on a single Amazon EC2 Ubuntu instance:
 
-### Backend Deployment Checklist
-1. Deploy `backend/` to your Python hosting provider (e.g., Render, Railway, AWS, or DigitalOcean) with start command:
-   ```bash
-   uvicorn app.main:app --host 0.0.0.0 --port 8000
-   ```
-2. Configure all required environment variables from `backend/.env.example`.
-3. Set `FRONTEND_URL` on the backend to your exact Vercel URL (e.g., `https://trustshare.vercel.app`) so CORS and shared email links point to your live frontend.
-4. Run `python migrate_db.py` once against your production PostgreSQL database to initialize tables and the default administrator account.
+### 1. EC2 Instance & Security Group Setup
+1. Launch an **Ubuntu 22.04 / 24.04 LTS** EC2 instance (recommended: `t3.small` or `t3.medium` with at least `20 GB` EBS storage).
+2. Configure **Inbound Rules** in the EC2 Security Group:
+   * `SSH (22)` — Your IP
+   * `HTTP (80)` / `HTTPS (443)` — `0.0.0.0/0` (for Nginx reverse proxy)
+   * *(Optional if not using Nginx)* `3000` and `8000` — `0.0.0.0/0`
+   * Keep database ports (`5433`, `27018`, `6379`) closed to the public so only the EC2 instance can access them.
+
+### 2. Install Prerequisites on EC2
+```bash
+sudo apt update && sudo apt upgrade -y
+sudo apt install -y git docker.io docker-compose python3-venv python3-pip nodejs npm nginx
+sudo systemctl enable --now docker
+```
+
+### 3. Clone Repository & Start Databases
+```bash
+git clone <your-github-repo-url>
+cd Intelligent-Encrypted-File-Sharing-and-Digital-Collaboration-Management-Platform
+sudo docker-compose up -d
+```
+
+### 4. Configure & Start Backend
+```bash
+cd backend
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env
+```
+Update `backend/.env` with your production `SECRET_KEY` and set `FRONTEND_URL` to your EC2 public URL (e.g., `http://<EC2-PUBLIC-IP>` or `https://yourdomain.com`), then initialize the database and start FastAPI:
+```bash
+python migrate_db.py
+nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > backend.log 2>&1 &
+```
+
+### 5. Configure, Build & Start Frontend
+```bash
+cd ../frontend
+cp .env.example .env.local
+```
+Set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` to your EC2 backend URL (e.g., `http://<EC2-PUBLIC-IP>:8000` or `https://yourdomain.com/api` if proxied via Nginx), then build and start Next.js:
+```bash
+npm install
+npm run build
+nohup npm run start -- -p 3000 > frontend.log 2>&1 &
+```
+
+### 6. (Recommended) Nginx Reverse Proxy on Port 80/443
+Configure Nginx to route `/` to `http://127.0.0.1:3000` (and `/api/` or port `8000` to FastAPI), and optionally run `sudo certbot --nginx` if you attach a custom domain for HTTPS.
 
 ---
 
