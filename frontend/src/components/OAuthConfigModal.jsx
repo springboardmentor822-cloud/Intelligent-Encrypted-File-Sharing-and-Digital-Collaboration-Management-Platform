@@ -20,9 +20,10 @@ export default function OAuthConfigModal({
   if (!isOpen) return null;
 
   const isGoogle = provider === "google";
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
   const callbackUri = isGoogle
-    ? "http://127.0.0.1:8000/auth/oauth/google/callback"
-    : "http://127.0.0.1:8000/auth/oauth/microsoft/callback";
+    ? `${apiUrl}/auth/oauth/google/callback`
+    : `${apiUrl}/auth/oauth/microsoft/callback`;
 
   const handleCopyUri = () => {
     navigator.clipboard.writeText(callbackUri);

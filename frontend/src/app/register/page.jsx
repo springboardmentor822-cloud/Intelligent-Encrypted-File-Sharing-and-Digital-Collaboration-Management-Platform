@@ -68,8 +68,9 @@ function RegisterForm() {
       router.push("/login?registered=true");
     } catch (err) {
       if (!err.response) {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
         setError(
-          "Network error: Unable to connect to backend API server (http://127.0.0.1:8000). Please ensure backend is running."
+          `Network error: Unable to connect to backend API server (${apiUrl}). Please ensure backend is running.`
         );
       } else {
         const detail = err.response?.data?.detail;

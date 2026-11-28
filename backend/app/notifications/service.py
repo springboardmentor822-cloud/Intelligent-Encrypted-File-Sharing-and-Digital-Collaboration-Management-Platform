@@ -10,6 +10,7 @@ Supports:
 5. Email notifications integration
 """
 
+import os
 import uuid
 import logging
 from datetime import datetime, timezone, timedelta
@@ -133,11 +134,12 @@ class NotificationService:
 
         # 2. Trigger email notification if recipient email was specified
         if recipient_email:
+            frontend_url = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
             email_service.send_file_share_email(
                 recipient_email=recipient_email,
                 sender_username=sender_username,
                 file_name=file_name,
-                share_url=f"http://localhost:3000{share_url}",
+                share_url=f"{frontend_url}{share_url}",
                 permission=permission,
                 guest_password=guest_password
             )
