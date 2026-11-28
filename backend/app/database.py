@@ -17,7 +17,10 @@ POSTGRES_HOST = os.getenv("POSTGRES_HOST", "127.0.0.1")
 POSTGRES_PORT = os.getenv("POSTGRES_PORT", "5433")
 POSTGRES_DB = os.getenv("POSTGRES_DB", "trustshare_db")
 
-DATABASE_URL = f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+DATABASE_URL = (
+    os.getenv("DATABASE_URL")
+    or f"postgresql://{POSTGRES_USER}:{POSTGRES_PASSWORD}@{POSTGRES_HOST}:{POSTGRES_PORT}/{POSTGRES_DB}"
+)
 
 engine = create_engine(DATABASE_URL, echo=False)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
@@ -31,9 +34,10 @@ def get_db():
         db.close()
 
 # 2. MongoDB Configuration
-MONGO_URI = os.getenv(
-    "MONGO_URI",
-    "mongodb://mongo_admin:mongo_password@127.0.0.1:27018/?authSource=admin"
+MONGO_URI = (
+    os.getenv("MONGO_URI")
+    or os.getenv("MONGO_URL")
+    or "mongodb://mongo_admin:mongo_password@127.0.0.1:27018/?authSource=admin"
 )
 MONGO_DB_NAME = os.getenv("MONGO_DB_NAME", "trustshare_docs")
 
@@ -41,8 +45,12 @@ mongo_client = AsyncIOMotorClient(MONGO_URI)
 mongo_db = mongo_client[MONGO_DB_NAME]
 
 # 3. Redis Configuration
+REDIS_URL = os.getenv("REDIS_URL")
 REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
 REDIS_PORT = int(os.getenv("REDIS_PORT", 6379))
 
-redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
+if REDIS_URL:
+    redis_client = redis.from_url(REDIS_URL, decode_responses=True)
+else:
+    redis_client = redis.Redis(host=REDIS_HOST, port=REDIS_PORT, decode_responses=True)
 

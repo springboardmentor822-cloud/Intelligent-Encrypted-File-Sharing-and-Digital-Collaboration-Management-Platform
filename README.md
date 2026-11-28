@@ -160,60 +160,56 @@ TrustShare is an enterprise-grade, zero-knowledge encrypted cloud storage and di
 
 ---
 
-## Hosting & Deployment Guide (Amazon EC2 - Full Stack)
+## Hosting & Deployment Guide (Amazon EC2 - Docker Full Stack)
 
-Host the **Next.js Frontend**, **FastAPI Backend**, and **Databases (PostgreSQL, MongoDB, Redis)** together on a single Amazon EC2 Ubuntu instance:
+Package and run all 5 containers (**Next.js Frontend**, **FastAPI Backend**, **PostgreSQL**, **MongoDB**, and **Redis**) together on a single Ubuntu EC2 instance using Docker Compose:
 
-### 1. EC2 Instance & Security Group Setup
-1. Launch an **Ubuntu 22.04 / 24.04 LTS** EC2 instance (recommended: `t3.small` or `t3.medium` with at least `20 GB` EBS storage).
-2. Configure **Inbound Rules** in the EC2 Security Group:
-   * `SSH (22)` — Your IP
-   * `HTTP (80)` / `HTTPS (443)` — `0.0.0.0/0` (for Nginx reverse proxy)
-   * *(Optional if not using Nginx)* `3000` and `8000` — `0.0.0.0/0`
-   * Keep database ports (`5433`, `27018`, `6379`) closed to the public so only the EC2 instance can access them.
+### 1. Launch an Amazon EC2 Instance
+1. Open **AWS EC2 -> Launch Instance** (`Ubuntu Server 24.04 LTS`, `t3.small` or `t3.medium`, `20 GB gp3` root volume).
+2. Create/download your `.pem` key pair (e.g., `trustshare-key.pem`).
+3. Configure **Security Group Inbound Rules**:
+   * `SSH (22)`: Your IP
+   * `Custom TCP (3000)`: `0.0.0.0/0` (Next.js Frontend)
+   * `Custom TCP (8000)`: `0.0.0.0/0` (FastAPI Backend & `/docs`)
 
-### 2. Install Prerequisites on EC2
+### 2. Connect via SSH & Install Docker
 ```bash
+ssh -i trustshare-key.pem ubuntu@<YOUR_EC2_PUBLIC_IP>
+
 sudo apt update && sudo apt upgrade -y
-sudo apt install -y git docker.io docker-compose python3-venv python3-pip nodejs npm nginx
+sudo apt install -y docker.io docker-compose-v2 git
 sudo systemctl enable --now docker
+sudo usermod -aG docker $USER
+newgrp docker
 ```
 
-### 3. Clone Repository & Start Databases
+### 3. Clone Branch & Configure Production `.env`
 ```bash
-git clone <your-github-repo-url>
-cd Intelligent-Encrypted-File-Sharing-and-Digital-Collaboration-Management-Platform
-sudo docker-compose up -d
+git clone -b palguni-d-intelligent-encrypted-file-sharing-and-Digital-collaboration-management-platform <your-github-repo-url> trustshare
+cd trustshare
+nano .env
+```
+Add your production environment variables in `.env`:
+```env
+POSTGRES_USER=trustshare_user
+POSTGRES_PASSWORD=StrongPassword123!
+POSTGRES_DB=trustshare_db
+SECRET_KEY=replace_with_a_long_random_hex_secret_key
+EC2_PUBLIC_IP=<YOUR_EC2_PUBLIC_IP>
 ```
 
-### 4. Configure & Start Backend
+### 4. Configure `docker-compose.yml` & Launch All 5 Containers
+Update `docker-compose.yml` on the server to include the `backend` and `frontend` services alongside `postgres`, `mongodb`, and `redis`, then build and start the stack:
 ```bash
-cd backend
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-cp .env.example .env
-```
-Update `backend/.env` with your production `SECRET_KEY` and set `FRONTEND_URL` to your EC2 public URL (e.g., `http://<EC2-PUBLIC-IP>` or `https://yourdomain.com`), then initialize the database and start FastAPI:
-```bash
-python migrate_db.py
-nohup uvicorn app.main:app --host 0.0.0.0 --port 8000 > backend.log 2>&1 &
+docker compose up -d --build
+docker compose ps
+docker exec -it trustshare_backend python migrate_db.py
 ```
 
-### 5. Configure, Build & Start Frontend
-```bash
-cd ../frontend
-cp .env.example .env.local
-```
-Set `NEXT_PUBLIC_API_URL` in `frontend/.env.local` to your EC2 backend URL (e.g., `http://<EC2-PUBLIC-IP>:8000` or `https://yourdomain.com/api` if proxied via Nginx), then build and start Next.js:
-```bash
-npm install
-npm run build
-nohup npm run start -- -p 3000 > frontend.log 2>&1 &
-```
-
-### 6. (Recommended) Nginx Reverse Proxy on Port 80/443
-Configure Nginx to route `/` to `http://127.0.0.1:3000` (and `/api/` or port `8000` to FastAPI), and optionally run `sudo certbot --nginx` if you attach a custom domain for HTTPS.
+### 5. Verify Live Endpoints
+* **Frontend App:** `http://<YOUR_EC2_PUBLIC_IP>:3000`
+* **Backend Swagger Docs:** `http://<YOUR_EC2_PUBLIC_IP>:8000/docs`
+* **Database Health Check:** `http://<YOUR_EC2_PUBLIC_IP>:8000/health`
 
 ---
 
