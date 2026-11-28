@@ -27,6 +27,7 @@ FRONTEND_URL = os.getenv("FRONTEND_URL", "http://localhost:3000").rstrip("/")
 allowed_origins = list(dict.fromkeys([
     "http://localhost:3000",
     "http://127.0.0.1:3000",
+    "http://15.207.249.249:3000",
     FRONTEND_URL,
 ]))
 
