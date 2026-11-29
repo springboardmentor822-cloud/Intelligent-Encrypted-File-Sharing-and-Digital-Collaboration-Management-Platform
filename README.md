@@ -286,3 +286,9 @@ Open `http://localhost:3000` in your browser.
 | `/reports` | Reports | Upload, download, sharing, user activity, and security reports (JSON/CSV) |
 | `/analytics` | Storage Analytics | Total/user storage usage, download/share trends, and chart series |
 | `/security-monitoring` | Threat Detection | Security event summary, filtering, incident status updates, and scans |
+
+---
+
+## License
+
+See [LICENSE](./LICENSE).
