@@ -1,5 +1,5 @@
 # TrustShare — Milestone 3
-<<<<<<< HEAD
+HEAD
 
 TrustShare Milestone 3 is a demo dashboard and API for monitoring file activity, keeping an audit trail, notifying users, reporting storage usage, and flagging suspicious behavior.
 
