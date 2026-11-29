@@ -105,14 +105,12 @@ TrustShare is an enterprise-grade, zero-knowledge encrypted cloud storage and di
 ---
 
 ## Project Screen Recording
-> Upload or link your project walkthrough screen recording below (you can drag and drop an `.mp4` / `.mov` file directly into this section on GitHub, or paste a Loom / Google Drive / YouTube link).
-
-* **Demo Video / Screen Recording:** `[Upload or paste screen recording link here]`
+* **Demo Video / Screen Recording:** [Watch Project Walkthrough (Google Drive)](https://drive.google.com/file/d/1q8cFY6XzxN-lpwZNUgW5-E3pwodcfcVO/view?usp=sharing)
 
 ---
 
 ## Live Deployment
-* **Amazon EC2 Live URL:** `[Add your Amazon EC2 Live URL here, e.g., http://<EC2-PUBLIC-IP> or https://yourdomain.com]`
+* **Amazon EC2 Live URL:** http://15.207.249.249:3000
 
 ---
 
@@ -192,9 +190,9 @@ nano .env
 Add your production environment variables in `.env`:
 ```env
 POSTGRES_USER=trustshare_user
-POSTGRES_PASSWORD=StrongPassword123!
+POSTGRES_PASSWORD=<YOUR_POSTGRES_PASSWORD>
 POSTGRES_DB=trustshare_db
-SECRET_KEY=replace_with_a_long_random_hex_secret_key
+SECRET_KEY=<YOUR_RANDOM_HEX_SECRET_KEY>
 EC2_PUBLIC_IP=<YOUR_EC2_PUBLIC_IP>
 ```
 
