@@ -1,5 +1,7 @@
 # TrustShare
 
+[![Live Demo](https://img.shields.io/badge/LIVE%20DEMO-Open%20TrustShare-675DF3?style=for-the-badge)](https://intelligent-encrypted-file-sharing-and-bg26.onrender.com/)
+
 **File activity monitoring dashboard and API**
 
 TrustShare Milestone 3 is a web application for reviewing file activity, audit history, notifications, security events, reports, and storage analytics. A React dashboard communicates with a FastAPI service over HTTP; the service stores records in SQLite and evaluates configured activity rules.
