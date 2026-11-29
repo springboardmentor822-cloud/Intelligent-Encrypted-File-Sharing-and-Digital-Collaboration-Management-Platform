@@ -1,42 +1,161 @@
-# TrustShare — Monitoring Dashboard and API
+# TrustShare
 
-TrustShare Milestone 3 is a React dashboard and FastAPI service for file activity monitoring. The API records activity and audit events, creates notifications, evaluates suspicious activity rules, and provides reports and analytics. The dashboard reads those API responses and can submit activity events.
+**File activity monitoring dashboard and API**
 
-> **Scope:** This repository implements the monitoring milestone. It does not implement file upload or download, encryption, user authentication, or secure file sharing. Its SQLite database is seeded with sample records on first startup so the dashboard has data to display.
+TrustShare Milestone 3 is a web application for reviewing file activity, audit history, notifications, security events, reports, and storage analytics. A React dashboard communicates with a FastAPI service over HTTP; the service stores records in SQLite and evaluates configured activity rules.
 
-## Features
+> **Project scope:** This milestone is a monitoring and integration demo. It does not upload, download, encrypt, or share files, and it does not provide user authentication or per-user authorization. The API seeds illustrative records when its database is first initialized.
 
-- Overview of files, storage, activity, downloads, sharing, and security events.
-- Activity feed with search and activity type filtering.
-- Activity event submission from the Activity page.
-- Audit log search by user ID or file ID.
-- Notification listing and mark-as-read action.
-- Security event review and resolution.
-- Activity and security reports, storage analytics, file analytics, download analytics, and sharing analytics.
-- API health indicator and automatic dashboard refresh every 30 seconds.
-- OpenAPI documentation at `/docs`.
-- Optional SMTP email notifications.
+## Capabilities
 
-The frontend uses live API data. It does not implement user profiles, authentication, file operations, or authorization. The “users” and files shown by the app are the records returned by the demo API.
+- View activity, audit history, security events, notifications, and workspace analytics from the API.
+- Search activity and audit records; filter activity by type.
+- Submit activity events and review the resulting audit and security records.
+- Mark notifications as read and resolve security events.
+- Generate activity and security reports over selectable time ranges.
+- Detect configured patterns such as repeated failed logins and excessive downloads.
+- Refresh dashboard data automatically and inspect API health.
+- Deliver optional notification email through configured SMTP settings.
+- Inspect the API interactively through FastAPI's OpenAPI documentation at `/docs`.
+
+The interface displays the records provided by the demo API. It is not a file-storage or collaboration service, and its sample users are not authenticated accounts.
 
 ## Architecture
 
-```text
-React + Vite dashboard  ── HTTP/JSON ──>  FastAPI service  ──>  SQLite
-       :5173                                  :8000
+### Component view
+
+```mermaid
+flowchart LR
+    Operator[Operator in browser]
+    SPA[React dashboard<br/>Vite development server or Nginx]
+    Client[Frontend API client<br/>HTTP and JSON]
+    API[FastAPI application]
+    Store[(SQLite database)]
+    Rules[Activity detection rules]
+    Mail[Optional SMTP server]
+
+    Operator --> SPA
+    SPA --> Client
+    Client -->|REST requests| API
+    API <--> Store
+    API --> Rules
+    Rules -->|Security events and notifications| Store
+    API -. optional email .-> Mail
 ```
 
-The frontend fetches activity, audit, security, notification, report, health, and analytics endpoints. It sends activity creation, notification read, and security resolution requests back to the API. In local development, Vite calls `http://127.0.0.1:8000`; the backend allows `http://localhost:5173` through CORS by default.
+In local development, Vite serves the dashboard on port `5173` and the API listens on port `8000`. In Docker Compose, Nginx serves the frontend on port `8080` and proxies API paths to the API container. The browser calls the same-origin Nginx address in that setup. SQLite resides in the configured database path; Compose mounts a named volume at `/data` for persistence.
+
+### Activity submission sequence
+
+```mermaid
+sequenceDiagram
+    actor Operator
+    participant UI as React dashboard
+    participant API as FastAPI
+    participant DB as SQLite
+    participant Detector as Rule detector
+    participant SMTP as Optional SMTP
+
+    Operator->>UI: Submit activity details
+    UI->>API: POST /activities (JSON)
+    API->>API: Validate payload with Pydantic
+    API->>DB: Insert activity and matching audit record
+    API->>DB: Apply file download/share side effects when applicable
+    API->>Detector: Evaluate matching rules
+    alt A rule is triggered
+        Detector->>DB: Insert security event and admin notification
+        opt SMTP recipient and host are configured
+            API->>SMTP: Send notification email
+        end
+    else No rule is triggered
+        Detector-->>API: No security event
+    end
+    API-->>UI: Return activity ID, timestamp, and alerts
+    UI->>API: Refresh dashboard data
+```
+
+### Data model
+
+```mermaid
+classDiagram
+    class Activity {
+        +id: string
+        +user_id: string?
+        +activity_type: string
+        +file_id: string?
+        +status: string
+        +timestamp: datetime
+    }
+    class AuditLog {
+        +id: string
+        +user_id: string?
+        +activity_type: string
+        +file_id: string?
+        +status: string
+        +timestamp: datetime
+    }
+    class FileRecord {
+        +id: string
+        +name: string
+        +owner_id: string
+        +size_bytes: integer
+        +shared: boolean
+        +downloads: integer
+    }
+    class SecurityEvent {
+        +id: string
+        +activity_type: string
+        +severity: string
+        +status: string
+        +created_at: datetime
+    }
+    class Notification {
+        +id: string
+        +user_id: string
+        +type: string
+        +is_read: boolean
+        +created_at: datetime
+    }
+
+    Activity "1" --> "1" AuditLog : copied on submission
+    Activity ..> FileRecord : optional file_id reference
+    Activity ..> SecurityEvent : may trigger a rule
+    Activity ..> Notification : share or download may notify
+    SecurityEvent ..> Notification : detection may notify admin
+```
+
+The activity and audit rows are written together with the same event ID. File IDs in activity rows are references used by application logic; the current SQLite schema does not enforce foreign-key relationships between these tables.
 
 ## Technology
 
-| Layer | Technologies |
+| Area | Technology |
 | --- | --- |
 | Frontend | React 18, Vite, Recharts, Lucide React |
-| Backend | Python, FastAPI, Uvicorn, Pydantic |
-| Database | SQLite (Python standard library) |
+| API | Python, FastAPI, Uvicorn, Pydantic |
+| Persistence | SQLite via Python's standard library |
 | Container deployment | Docker Compose, Docker, Nginx |
-| CI | GitHub Actions: frontend production build and backend bytecode compilation |
+| Integration verification | `scripts/check_frontend_api.mjs` |
+
+## Repository layout
+
+```text
+backend/
+  app/main.py                    FastAPI routes, SQLite schema, and event workflows
+  app/security_monitoring/       Activity detection rules
+  requirements.txt               Python dependencies
+frontend/
+  src/main.jsx                   Dashboard pages and data presentation
+  src/api.js                     Shared HTTP API client
+  .env.example                   Vite API URL template
+deploy/nginx/default.conf        Static hosting and API reverse proxy
+docs/deployment.md               Docker deployment notes
+scripts/
+  check_frontend_api.mjs         API integration check
+  run-backend.ps1                Windows backend launcher
+  run-frontend.ps1               Windows frontend launcher
+docker-compose.yml               Local multi-container configuration
+docker-compose.prod.yml          Production-oriented Compose overrides
+```
 
 ## Run locally
 
@@ -45,17 +164,17 @@ The frontend fetches activity, audit, security, notification, report, health, an
 - Python 3.10 or newer
 - Node.js 18 or newer and npm
 
-### Configure the frontend API URL
+### 1. Configure the frontend
 
-The local frontend environment file is [`frontend/.env`](frontend/.env). If it is missing, create it from the template:
+From the repository root, create the local Vite environment file from its template if needed:
 
 ```powershell
 Copy-Item frontend/.env.example frontend/.env
 ```
 
-The template points Vite to `http://127.0.0.1:8000`. Restart the Vite server after changing this value. The root [`.env.example`](.env.example) is for Docker Compose; it is separate from the Vite frontend settings.
+The template sets `VITE_API_BASE_URL=http://127.0.0.1:8000`. Vite reads `VITE_*` values when it starts, so restart the frontend after changing this value.
 
-### Start the backend
+### 2. Start the API
 
 In a terminal from the repository root:
 
@@ -67,9 +186,9 @@ python -m pip install -r requirements.txt
 uvicorn app.main:app --reload
 ```
 
-On macOS or Linux, activate the environment with `source .venv/bin/activate` instead. The API listens on `http://127.0.0.1:8000`.
+On macOS or Linux, activate the environment with `source .venv/bin/activate`. The API defaults to `http://127.0.0.1:8000`; its database defaults to `backend/trustshare.db`.
 
-### Start the frontend
+### 3. Start the dashboard
 
 In a second terminal from the repository root:
 
@@ -79,67 +198,69 @@ npm ci
 npm run dev
 ```
 
-Open the Vite URL, usually `http://localhost:5173`. Check API health at `http://127.0.0.1:8000/health` and interactive API documentation at `http://127.0.0.1:8000/docs`.
+Open the Vite URL, usually `http://localhost:5173`. Check the API at `http://127.0.0.1:8000/health` and its interactive documentation at `http://127.0.0.1:8000/docs`.
 
-## Environment variables
+On Windows, the repository also includes `scripts/run-backend.ps1` and `scripts/run-frontend.ps1` launchers. They create/install the backend virtual environment or install frontend dependencies when needed.
 
-### Backend
+## Configuration
 
-The backend reads process environment variables. The root `.env.example` supplies values for Docker Compose; plain `uvicorn` does not automatically load a root `.env` file.
+The root `.env.example` is for Docker Compose. The frontend's `frontend/.env.example` is for Vite. A plain `uvicorn` process does not automatically load the root `.env`; set backend variables in the shell or in the hosting service's environment settings.
+
+### Backend variables
 
 | Variable | Purpose | Default |
 | --- | --- | --- |
-| `TRUSTSHARE_DB` | SQLite database file | `backend/trustshare.db` when run from the repository root |
-| `TRUSTSHARE_ADMIN_TOKEN` | Protects administrator routes with the `X-Admin-Token` request header when set | Unset |
-| `TRUSTSHARE_ORIGINS` | Comma-separated allowed browser origins | `http://localhost:5173` |
-| `SMTP_HOST` | SMTP server; enables email delivery | Unset |
+| `TRUSTSHARE_DB` | SQLite database file path | `backend/trustshare.db` |
+| `TRUSTSHARE_ADMIN_TOKEN` | Enables `X-Admin-Token` checks on administrator routes when set | Unset |
+| `TRUSTSHARE_ORIGINS` | Comma-separated browser origins accepted by CORS | `http://localhost:5173` |
+| `SMTP_HOST` | SMTP host; enables email delivery when set | Unset |
 | `SMTP_PORT` | SMTP port | `587` |
-| `SMTP_USER` | SMTP username; enables STARTTLS authentication when set | Unset |
-| `SMTP_PASSWORD` | SMTP password | Unset |
-| `SMTP_FROM` | Email sender | `trustshare@localhost` |
-| `TRUSTSHARE_EMAIL_<USER_ID>` | Email recipient for a notification user | Unset |
+| `SMTP_USER` | SMTP username; when set, the service uses STARTTLS authentication | Unset |
+| `SMTP_PASSWORD` | SMTP password used with `SMTP_USER` | Unset |
+| `SMTP_FROM` | Email sender address | `trustshare@localhost` |
+| `TRUSTSHARE_EMAIL_<USER_ID>` | Notification recipient for a user ID | Unset |
 
-For example, `u-olivia` maps to `TRUSTSHARE_EMAIL_U_OLIVIA`. Email settings are optional.
+For example, the user ID `u-olivia` maps to `TRUSTSHARE_EMAIL_U_OLIVIA`. Email delivery is optional.
 
-### Frontend
+### Frontend variable
 
-| Variable | Purpose | Local default |
+| Variable | Purpose | Default |
 | --- | --- | --- |
-| `VITE_API_BASE_URL` | Backend origin used by the frontend | `http://127.0.0.1:8000` in development; same origin in production unless configured |
+| `VITE_API_BASE_URL` | API origin used by the browser | `http://127.0.0.1:8000` in development; same origin in production unless configured |
 
-For separate hosted services, configure `VITE_API_BASE_URL` to the backend HTTPS origin when building the frontend, and set backend `TRUSTSHARE_ORIGINS` to the frontend HTTPS origin. When building the frontend Docker image directly, pass `--build-arg VITE_API_BASE_URL=https://<your-api-host>`.
+For separately hosted frontend and API services, configure `VITE_API_BASE_URL` to the API's HTTPS origin when building the frontend. Set backend `TRUSTSHARE_ORIGINS` to the frontend's HTTPS origin. For the frontend Docker image, pass `--build-arg VITE_API_BASE_URL=https://<your-api-host>` when building. Do not put `TRUSTSHARE_ADMIN_TOKEN` in a `VITE_*` variable.
 
 ## API reference
 
-Administrator routes require `X-Admin-Token` when `TRUSTSHARE_ADMIN_TOKEN` is set. If it is unset, these routes are unprotected. To use a configured token with the dashboard, enter it on the Settings page. The frontend stores it in the current browser session and sends it in the request header; it is not compiled into the frontend.
+Administrator routes require the `X-Admin-Token` header when `TRUSTSHARE_ADMIN_TOKEN` is configured. With no token configured, these routes are unprotected. The dashboard's Settings page accepts the token at runtime, stores it for the current browser session, and sends it only in request headers.
 
-| Method | Endpoint | Dashboard use |
+| Method | Endpoint | Purpose |
 | --- | --- | --- |
-| `GET` | `/health` | API connection status |
-| `GET` | `/activities` | Activity feed; supports user, type, status, date, and limit filters |
-| `POST` | `/activities` | Submit an activity event and trigger applicable rules |
-| `GET` | `/audit-logs` | Audit history list and filters |
-| `GET` | `/audit-logs/user/{user_id}` | Search audit history by user ID |
-| `GET` | `/audit-logs/file/{file_id}` | Search audit history by file ID |
-| `GET` | `/notifications` | Notifications for the selected demo user |
-| `PATCH` | `/notifications/{notification_id}/read` | Mark notification as read |
+| `GET` | `/health` | API and database health response |
+| `GET` | `/activities` | Activity feed with user, type, status, date, and limit filters |
+| `POST` | `/activities` | Record an event, mirror it to audit history, and evaluate rules |
+| `GET` | `/audit-logs` | Searchable audit history with filters |
+| `GET` | `/audit-logs/user/{user_id}` | Audit history for a user |
+| `GET` | `/audit-logs/file/{file_id}` | Audit history for a file |
+| `GET` | `/notifications` | Notifications for a demo user; supports unread filtering |
+| `PATCH` | `/notifications/{notification_id}/read` | Mark a notification as read |
 | `GET` | `/security/events` | Security event list and filters |
 | `PATCH` | `/security/events/{event_id}/resolve` | Resolve a security event |
-| `GET` | `/reports/activity` | Event totals and activity breakdown for the selected period |
-| `GET` | `/reports/security` | Security event totals by severity for the selected period |
-| `GET` | `/analytics/storage` | Overall file count and storage usage |
+| `GET` | `/reports/activity` | Activity totals and events for a date range |
+| `GET` | `/reports/security` | Security event totals by severity for a date range |
+| `GET` | `/analytics/storage` | Total file count and storage usage |
 | `GET` | `/analytics/users/storage` | Storage grouped by file owner |
 | `GET` | `/analytics/files` | File totals, popular files, and uploads by date |
 | `GET` | `/analytics/downloads` | Download totals and most-downloaded files |
-| `GET` | `/analytics/sharing` | Shared-file and expired/revoked link event totals |
+| `GET` | `/analytics/sharing` | Shared-file and expired/revoked-link event totals |
 
-The sharing analytics endpoint currently treats shared files as active links. These are demo statistics; the repository does not implement share-link records or link management.
+The sharing analytics endpoint currently treats each shared file as an active link. It does not read a share-link table; link management is outside this milestone's scope.
 
-## Verify frontend/API integration
+## Verify the frontend/API integration
 
-The API integration check calls the same `createApiClient` used by the frontend, sends requests with the frontend origin, and validates CORS preflights for write requests. It exercises every API route, including successful writes and validation/not-found responses. Run it against an isolated API database so it does not change your regular local data.
+The integration check uses the same API client as the dashboard and exercises the API routes, including successful writes and validation/not-found responses. Run it against a temporary database so it does not modify regular local data.
 
-Start a temporary backend from the `backend` directory in PowerShell:
+Start a temporary API in PowerShell from the `backend` directory:
 
 ```powershell
 $env:TRUSTSHARE_DB = "$PWD\.integration-test.db"
@@ -155,33 +276,34 @@ $env:TRUSTSHARE_TEST_ADMIN_TOKEN = "integration-check-token"
 node scripts/check_frontend_api.mjs
 ```
 
-Stop the temporary API after the check, then remove `backend/.integration-test.db`. The script reports each route check and exits non-zero on a failure.
+Stop the temporary API when the check finishes, then remove `backend/.integration-test.db`. The script prints each check and exits with an error code if a check fails.
 
 ## Docker Compose
 
-The root `.env.example` contains the Docker Compose configuration. Copy it to `.env`, replace the example admin token, then run:
+Copy the root environment template, replace its example administrator token, then start the production-oriented Compose configuration:
 
 ```bash
+cp .env.example .env
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
 ```
 
-Open `http://localhost:8080`; the frontend Nginx configuration proxies API paths to the backend. SQLite data is stored in the `trustshare-data` volume. Stop the stack with:
+On PowerShell, use `Copy-Item .env.example .env` for the first command. Open `http://localhost:8080`; Nginx serves the frontend and proxies API paths to FastAPI. SQLite is stored in the `trustshare-data` volume. Stop the services with:
 
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.prod.yml down
 ```
 
-See [deployment notes](docs/deployment.md) and [architecture notes](docs/architecture.md).
+See the [deployment guide](docs/deployment.md) for deployment and persistence notes.
 
-## Security and limitations
+## Security and operational limitations
 
-- This milestone does not provide user authentication or per-user authorization. Activity creation and notification routes are not authenticated.
-- An admin token embedded in a browser build would be visible to every user. Do not put `TRUSTSHARE_ADMIN_TOKEN` in a `VITE_*` variable. The Settings page accepts a runtime token for a trusted operator's current browser session; this shared-token mechanism does not provide user identity or role management.
-- Do not expose this demo API publicly with administrator routes unprotected. Add an authenticated server-side proxy or proper user authentication and authorization before a public deployment.
-- SQLite data is local to the configured path or Docker volume. Use persistent storage for hosted deployments that need data to survive restarts.
-- The dashboard shows sample records seeded by the backend; it does not upload, encrypt, or share files.
+- This milestone does not authenticate users or enforce per-user authorization. Activity submission and notification routes are not protected by the administrator token.
+- The administrator token is a shared-token mechanism, not an identity or role system. Do not embed it in the frontend build or expose this demo API publicly without an authenticated server-side proxy or proper authentication and authorization.
+- SQLite data is stored locally or in the configured volume. Hosted deployments that need data to survive restarts must use persistent storage and configure the database path accordingly.
+- The database seeds sample records on first initialization; the displayed users and files are illustrative data.
+- The application monitors file activity but does not perform file transfer, encryption, secure sharing, or link management.
 
-Do not commit `.env` files or secrets. Use the example files as templates and configure hosted secrets in the hosting provider's environment settings.
+Never commit `.env` files or credentials. Use the example files as templates and store deployment secrets in the hosting provider's environment settings.
 
 ## License
 
