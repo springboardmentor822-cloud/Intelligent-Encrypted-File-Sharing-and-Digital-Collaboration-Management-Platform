@@ -220,7 +220,9 @@ def report_security(start: str | None=None, end: str | None=None):
 def storage_analytics():
     with db() as conn:
         row=conn.execute("SELECT COUNT(*),COALESCE(SUM(size_bytes),0) FROM files").fetchone()
-    return {"total_files":row[0],"total_bytes":row[1],"total_gb":round(row[1]/1_000_000_000,3),"capacity_gb":100,"used_percent":round(row[1]/1_000_000_000,3)}
+    capacity_gb=100
+    total_gb=row[1]/1_000_000_000
+    return {"total_files":row[0],"total_bytes":row[1],"total_gb":round(total_gb,3),"capacity_gb":capacity_gb,"used_percent":round(total_gb/capacity_gb*100,1)}
 
 @app.get("/analytics/users/storage", dependencies=[Depends(require_admin)])
 def user_storage(): return rows("SELECT owner_id AS user_id,owner_name AS username,COUNT(*) AS file_count,SUM(size_bytes) AS bytes FROM files GROUP BY owner_id,owner_name ORDER BY bytes DESC")
