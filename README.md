@@ -505,7 +505,7 @@ TrustShare/
 ├── .env.example
 ├── .gitignore
 ├── README.md
-└── update.ps1
+└── update.ps1```
 
 
 
