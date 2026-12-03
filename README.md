@@ -508,11 +508,17 @@ TrustShare/
 └── update.ps1
 
 
+
+---
+
 ## 🌐 Live Deployment
 
-- **Frontend:** https://trustshare-frontend-qeq41g0nu-tenacious-twins.vercel.app/
-- **Backend API:** https://trustshare-backend-hc7k.onrender.com
-- **API Documentation:** https://trustshare-backend-hc7k.onrender.com/docs
+| Component | Deployment Link |
+|---|---|
+| Frontend | [Open TrustShare](https://trustshare-frontend-78kro0vk0-tenacious-twins.vercel.app/) |
+| Backend API | [TrustShare Backend](https://trustshare-backend-hc7k.onrender.com) |
+| API Documentation | [View API Docs](https://trustshare-backend-hc7k.onrender.com/docs) |
+
 
 
 
