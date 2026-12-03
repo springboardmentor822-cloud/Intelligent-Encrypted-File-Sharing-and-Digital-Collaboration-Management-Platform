@@ -506,3 +506,13 @@ TrustShare/
 ├── .gitignore
 ├── README.md
 └── update.ps1
+
+
+## 🌐 Live Deployment
+
+- **Frontend:** https://trustshare-frontend-qeq41g0nu-tenacious-twins.vercel.app/
+- **Backend API:** https://trustshare-backend-hc7k.onrender.com
+- **API Documentation:** https://trustshare-backend-hc7k.onrender.com/docs
+
+
+
