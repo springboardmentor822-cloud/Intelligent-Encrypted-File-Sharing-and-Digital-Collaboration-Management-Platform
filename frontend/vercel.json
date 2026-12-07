@@ -1,9 +1,8 @@
-
 {
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://trustshare-backend-4yvu.onrender.com/api/:path*"
+      "destination": "https://trustshare-ijz2.onrender.com/api/:path*"
     },
     {
       "source": "/(.*)",
