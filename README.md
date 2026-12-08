@@ -2,6 +2,8 @@
 # TrustShare
 ## Intelligent Encrypted File Sharing and Digital Collaboration Management Platform
 
+Demo link: https://drive.google.com/file/d/1Ku6VoVgg8tU0hsCh623QkSwa54L-_i5K/view?usp=drivesdk
+
 ## 1. Introduction
 
 TrustShare is a secure file-sharing and digital collaboration management platform developed to provide users with a safe and efficient way to upload, store, download and share files.
